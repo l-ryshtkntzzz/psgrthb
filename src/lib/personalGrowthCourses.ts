@@ -17,6 +17,7 @@ export interface CourseResource {
 
 export interface CourseCurriculum {
   version: 1;
+  blueprint_id?: string;
   introduction?: {
     title: string;
     description: string;
