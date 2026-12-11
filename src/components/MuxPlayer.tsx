@@ -6,6 +6,7 @@ interface MuxPlayerProps {
   title?: string;
   onDurationChange?: (duration: number) => void;
   onViewTracked?: () => void;
+  preload?: 'none' | 'metadata' | 'auto';
 }
 
 declare global {
@@ -32,19 +33,13 @@ export default function MuxPlayer({
   title,
   onDurationChange,
   onViewTracked,
+  preload = 'metadata',
 }: MuxPlayerProps) {
   const playerRef = useRef<HTMLElement>(null);
   const hasTrackedView = useRef(false);
 
   useEffect(() => {
-    // Player script is pre-loaded in App.tsx, just check if it's ready
-    if (typeof (window as any).MuxPlayer === 'undefined') {
-      // Script not yet loaded, wait a bit and try again
-      const timer = setTimeout(() => {
-        // Script should be loaded now
-      }, 100);
-      return () => clearTimeout(timer);
-    }
+    void import('@mux/mux-player');
   }, []);
 
   useEffect(() => {
@@ -94,7 +89,7 @@ export default function MuxPlayer({
         poster={thumbnailUrl}
         metadata-video-title={title || 'Video'}
         stream-type="on-demand"
-        preload="auto"
+        preload={preload}
         controls={true}
         style={{ width: '100%', height: '100%' }}
       />

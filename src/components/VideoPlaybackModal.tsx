@@ -133,6 +133,7 @@ export default function VideoPlaybackModal({
                   thumbnailUrl={content.thumbnail_url}
                   title={content.title}
                   onDurationChange={handleDurationChange}
+                  preload="auto"
                 />
               ) : podcastMediaKind === 'audio' ? (
                 <div className="flex min-h-64 flex-col items-center justify-center gap-5 rounded-lg bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 p-8 text-center">
