@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS public.media_page_content (
     title TEXT NOT NULL,
     creator TEXT NOT NULL,
     description TEXT NULL,
-    type TEXT NOT NULL DEFAULT 'video' CHECK (type IN ('music-video', 'movie', 'audio-music', 'blog', 'image', 'document')),
+    type TEXT NOT NULL DEFAULT 'music-video' CHECK (type IN ('music-video', 'audio-music', 'movie', 'tv-show', 'podcast', 'blog', 'image', 'document', 'contest')),
     category TEXT NULL,
     thumbnail_url TEXT NOT NULL,
     content_url TEXT NULL,

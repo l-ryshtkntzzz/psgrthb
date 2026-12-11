@@ -232,7 +232,7 @@ export default function Content() {
         `${folderPath}/${user.id}`
       );
 
-      if (uploadError) throw uploadError;
+      if (uploadError) throw new Error(uploadError);
 
       // Upload thumbnail to Backblaze B2
       const { publicUrl: thumbnailUrl, error: uploadThumbnailError } = await uploadToB2(
@@ -240,7 +240,7 @@ export default function Content() {
         `${folderPath}/${user.id}`
       );
 
-      if (uploadThumbnailError) throw uploadThumbnailError;
+      if (uploadThumbnailError) throw new Error(uploadThumbnailError);
 
       const mediaType = getMediaType(file);
       let duration: string | undefined = undefined;
