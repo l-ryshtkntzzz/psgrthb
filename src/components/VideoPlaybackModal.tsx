@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { X, Heart, Share2, Eye } from 'lucide-react';
+import { X, Heart, Share2, Eye, Mic } from 'lucide-react';
 import MuxPlayer from './MuxPlayer';
+import { isEmbedContentUrl } from '../lib/masterclassVideo';
 
 interface ContentItem {
   id: string;
@@ -58,6 +59,17 @@ export default function VideoPlaybackModal({
   };
 
   const playbackId = getPlaybackId();
+  const podcastMediaKind = (() => {
+    if (content.type !== 'podcast' || !content.content_url) return null;
+    try {
+      const pathname = new URL(content.content_url).pathname.toLowerCase();
+      if (/\.(mp3|wav|ogg|m4a|aac|flac)$/.test(pathname)) return 'audio';
+      if (/\.(mp4|webm|mov|m4v|avi)$/.test(pathname)) return 'video';
+    } catch {
+      return null;
+    }
+    return null;
+  })();
 
   const formatDuration = (seconds: number) => {
     const hours = Math.floor(seconds / 3600);
@@ -96,16 +108,51 @@ export default function VideoPlaybackModal({
           {/* Video Player Section */}
           <div className="bg-black p-6 flex justify-center">
             <div className="w-full max-w-4xl">
-              {playbackId ? (
+              {isEmbedContentUrl(content.content_url) ? (
+                <iframe
+                  src={content.content_url}
+                  title={content.title}
+                  className="w-full rounded-lg"
+                  style={{ aspectRatio: '16/9' }}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                />
+              ) : playbackId ? (
                 <MuxPlayer
                   playbackId={playbackId}
                   thumbnailUrl={content.thumbnail_url}
                   title={content.title}
                   onDurationChange={(seconds) => setDuration(seconds)}
                 />
+              ) : podcastMediaKind === 'audio' ? (
+                <div className="flex min-h-64 flex-col items-center justify-center gap-5 rounded-lg bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 p-8 text-center">
+                  <div className="flex h-20 w-20 items-center justify-center rounded-full bg-rose-500/15 text-rose-300">
+                    <Mic className="h-9 w-9" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-semibold text-white">Now playing</h3>
+                    <p className="mt-1 text-gray-300">{content.title}</p>
+                  </div>
+                  <audio
+                    controls
+                    autoPlay
+                    src={content.content_url}
+                    className="w-full max-w-xl"
+                    onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
+                  />
+                </div>
+              ) : podcastMediaKind === 'video' ? (
+                <video
+                  controls
+                  autoPlay
+                  poster={content.thumbnail_url}
+                  src={content.content_url}
+                  className="max-h-[70vh] w-full rounded-lg bg-black"
+                  onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
+                />
               ) : (
                 <div className="w-full bg-gray-800 rounded-lg flex items-center justify-center" style={{ aspectRatio: '16/9' }}>
-                  <p className="text-red-400">Unable to extract Mux playback ID from URL</p>
+                  <p className="text-red-400">Unable to load this media.</p>
                 </div>
               )}
             </div>

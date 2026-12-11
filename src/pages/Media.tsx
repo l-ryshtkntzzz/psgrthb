@@ -575,7 +575,8 @@ export default function Media() {
       item.category === selectedCategory;
 
     const matchesSearch = item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          item.creator.toLowerCase().includes(searchQuery.toLowerCase());
+                          item.creator.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          (activeTab === 'podcast' && item.description?.toLowerCase().includes(searchQuery.toLowerCase()));
 
     // For Music tab, filter by display mode (audio vs video)
     let matchesDisplayMode = true;
@@ -590,6 +591,13 @@ export default function Media() {
     return matchesTab && categoryMatches && matchesSearch && matchesDisplayMode;
   });
 
+  const podcastFeaturedItem = activeTab === 'podcast'
+    ? filteredContent.find((item) => featuredContentIds.has(item.id)) ?? filteredContent[0]
+    : null;
+  const visibleContent = activeTab === 'podcast' && podcastFeaturedItem
+    ? filteredContent.filter((item) => item.id !== podcastFeaturedItem.id)
+    : filteredContent;
+
   const getIcon = (type: string) => {
     switch (type) {
       case 'music-video':
@@ -597,6 +605,8 @@ export default function Media() {
         return <Play className="w-12 h-12 text-white" />;
       case 'audio-music':
         return <Headphones className="w-12 h-12 text-white" />;
+      case 'podcast':
+        return <Mic className="w-12 h-12 text-white" />;
       case 'blog':
         return <Rss className="w-12 h-12 text-white" />;
       case 'image':
@@ -764,10 +774,99 @@ export default function Media() {
           )}
         </div>
 
+        {activeTab === 'podcast' && podcastFeaturedItem && (
+          <section className="mb-10">
+            <div className="mb-4">
+              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-rose-300">Podcast</p>
+              <h2 className="mt-2 text-2xl md:text-3xl font-playfair font-bold text-white">Stories worth listening to</h2>
+              <p className="mt-2 text-gray-400">Conversations, ideas, and voices from the Flourish community.</p>
+            </div>
+            <div className="grid overflow-hidden rounded-2xl border border-white/10 bg-slate-800/90 md:grid-cols-2">
+              <div className="relative min-h-64 bg-slate-900 md:min-h-80">
+                <img
+                  src={podcastFeaturedItem.thumbnail_url}
+                  alt={podcastFeaturedItem.title}
+                  className="absolute inset-0 h-full w-full object-cover"
+                  loading="lazy"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/10 to-transparent" />
+                <button
+                  onClick={() => handlePlayClick(podcastFeaturedItem)}
+                  aria-label={`Play ${podcastFeaturedItem.title}`}
+                  className="absolute inset-0 flex items-center justify-center text-white transition-colors hover:bg-black/20"
+                >
+                  <span className="flex h-16 w-16 items-center justify-center rounded-full bg-rose-500 shadow-xl shadow-rose-950/40 transition-transform hover:scale-105">
+                    <Play className="ml-1 h-7 w-7 fill-current" />
+                  </span>
+                </button>
+                <div className="absolute bottom-4 left-4 flex items-center gap-2 text-sm font-medium text-white">
+                  <Mic className="h-4 w-4 text-rose-300" />
+                  {podcastFeaturedItem.category?.replace(/-/g, ' ') || 'Podcast episode'}
+                </div>
+                {podcastFeaturedItem.duration && (
+                  <span className="absolute bottom-4 right-4 rounded bg-black/70 px-2 py-1 text-xs text-white">
+                    {podcastFeaturedItem.duration}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-col justify-center p-6 md:p-8">
+                <p className="text-sm font-semibold uppercase tracking-wider text-rose-300">
+                  {featuredContentIds.has(podcastFeaturedItem.id) ? 'Featured episode' : 'Listen now'}
+                </p>
+                <h3 className="mt-3 text-2xl font-bold leading-tight text-white md:text-3xl">{podcastFeaturedItem.title}</h3>
+                <p className="mt-3 text-gray-300">By {podcastFeaturedItem.creator}</p>
+                {podcastFeaturedItem.description && (
+                  <p className="mt-4 line-clamp-3 leading-relaxed text-gray-400">{podcastFeaturedItem.description}</p>
+                )}
+                <div className="mt-6 flex flex-wrap items-center gap-4 text-sm text-gray-400">
+                  {podcastFeaturedItem.views_count !== undefined && (
+                    <span className="inline-flex items-center gap-2"><Eye className="h-4 w-4" />{podcastFeaturedItem.views_count.toLocaleString()} plays</span>
+                  )}
+                  <span className="inline-flex items-center gap-2"><Heart className="h-4 w-4" />{podcastFeaturedItem.like_count.toLocaleString()} likes</span>
+                </div>
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <button
+                    onClick={() => handlePlayClick(podcastFeaturedItem)}
+                    className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-rose-500 to-purple-600 px-5 py-3 font-semibold text-white transition hover:shadow-lg hover:shadow-rose-950/30"
+                  >
+                    <Play className="h-4 w-4 fill-current" /> Play episode
+                  </button>
+                  <button
+                    onClick={() => handleToggleFollow(podcastFeaturedItem.creator)}
+                    className="rounded-lg border border-white/15 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/10"
+                  >
+                    {userFollows.has(podcastFeaturedItem.creator) ? 'Following' : 'Follow creator'}
+                  </button>
+                  <button
+                    onClick={() => handleToggleLike(podcastFeaturedItem.id)}
+                    aria-label={userLikes.has(podcastFeaturedItem.id) ? 'Unlike episode' : 'Like episode'}
+                    className={`rounded-lg p-3 transition-colors ${
+                      userLikes.has(podcastFeaturedItem.id)
+                        ? 'bg-rose-500/20 text-rose-300'
+                        : 'bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <Heart className="h-5 w-5" fill={userLikes.has(podcastFeaturedItem.id) ? 'currentColor' : 'none'} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {activeTab === 'podcast' && visibleContent.length > 0 && (
+          <div className="mb-5 flex items-end justify-between">
+            <div>
+              <h2 className="text-xl font-semibold text-white">More episodes</h2>
+              <p className="mt-1 text-sm text-gray-400">{visibleContent.length} {visibleContent.length === 1 ? 'episode' : 'episodes'} found</p>
+            </div>
+          </div>
+        )}
+
         {/* Content Grid */}
-        {filteredContent.length > 0 ? (
+        {visibleContent.length > 0 ? (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {filteredContent.map((item) => (
+            {visibleContent.map((item) => (
               <div
                 key={item.id}
                 ref={(el) => {
@@ -914,7 +1013,7 @@ export default function Media() {
               </div>
             ))}
           </div>
-        ) : preloadedData.isLoaded ? (
+        ) : filteredContent.length === 0 && preloadedData.isLoaded ? (
           <div className="text-center py-12">
             <div className="text-gray-400 mb-4">
               {activeTab === 'music' && <Headphones className="w-16 h-16 mx-auto mb-4" />}
@@ -925,8 +1024,25 @@ export default function Media() {
               {activeTab === 'gallery' && <ImageIcon className="w-16 h-16 mx-auto mb-4" />}
               {activeTab === 'contests' && <Star className="w-16 h-16 mx-auto mb-4" />}
             </div>
-            <h3 className="text-xl font-semibold text-white mb-2">No content available</h3>
-            <p className="text-gray-400">Check back later for new {activeTab} content!</p>
+            <h3 className="text-xl font-semibold text-white mb-2">
+              {activeTab === 'podcast' && (searchQuery || selectedCategory !== 'all') ? 'No episodes match your filters' : 'No content available'}
+            </h3>
+            <p className="text-gray-400">
+              {activeTab === 'podcast' && (searchQuery || selectedCategory !== 'all')
+                ? 'Try a different search or browse all podcast episodes.'
+                : `Check back later for new ${activeTab} content!`}
+            </p>
+            {activeTab === 'podcast' && (searchQuery || selectedCategory !== 'all') && (
+              <button
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedCategory('all');
+                }}
+                className="mt-4 rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/10"
+              >
+                Clear filters
+              </button>
+            )}
           </div>
         ) : null}
       </div>
