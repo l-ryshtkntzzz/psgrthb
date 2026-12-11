@@ -8,7 +8,6 @@ import { isUserAdmin } from '../lib/adminUtils';
 import { useMediaPageLike, useMediaPageFollow } from '../hooks/useMediaPageInteraction';
 import { useContentDeletion } from '../hooks/useContentDeletion';
 import { trackVideoView } from '../hooks/useVideoViewTracking';
-import { updateDurationInDatabase } from '../lib/updateDurationInDatabase';
 import { useDragReorder } from '../hooks/useDragReorder';
 import DeleteFromDestinationModal from '../components/DeleteFromDestinationModal';
 import VideoPlaybackModal from '../components/VideoPlaybackModal';
@@ -180,18 +179,6 @@ export default function Media() {
       }
 
       if (data) {
-        // Prefetch all thumbnail URLs to prevent image flicker when updating state
-        const prefetchPromises = data.map(
-          (item) =>
-            new Promise<void>((resolve) => {
-              const img = new Image();
-              img.onload = () => resolve();
-              img.onerror = () => resolve();
-              img.src = item.thumbnail_url;
-            })
-        );
-        await Promise.all(prefetchPromises);
-
         setContentItems(data);
         // Cache for instant load next time (localStorage for persistence)
         try {
@@ -201,22 +188,6 @@ export default function Media() {
         }
         sessionStorage.setItem('media_content_cache', JSON.stringify(data));
 
-        // Auto-update durations for videos with "0:00" in background (non-blocking)
-        data.forEach((item) => {
-          if ((item.duration === '0:00' || !item.duration) && (item.type === 'music-video' || item.type === 'movie' || item.type === 'audio-music')) {
-            updateDurationInDatabase(item.id, item.content_url)
-              .then((newDuration) => {
-                if (newDuration) {
-                  setContentItems((prev) =>
-                    prev.map((i) => (i.id === item.id ? { ...i, duration: newDuration } : i))
-                  );
-                }
-              })
-              .catch((err) => {
-                console.error(`Failed to auto-update duration for ${item.id}:`, err);
-              });
-          }
-        });
       }
     } catch (err) {
       console.error('Error:', err);
