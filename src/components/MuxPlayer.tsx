@@ -22,6 +22,7 @@ interface MuxPlayerElement extends React.DetailedHTMLProps<React.HTMLAttributes<
   'metadata-video-title'?: string;
   'stream-type'?: string;
   'controls'?: boolean;
+  'preload'?: 'none' | 'metadata' | 'auto';
   ref?: React.Ref<HTMLElement>;
 }
 
@@ -93,6 +94,7 @@ export default function MuxPlayer({
         poster={thumbnailUrl}
         metadata-video-title={title || 'Video'}
         stream-type="on-demand"
+        preload="auto"
         controls={true}
         style={{ width: '100%', height: '100%' }}
       />
