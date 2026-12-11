@@ -64,11 +64,18 @@ export default function VideoPlaybackModal({
     try {
       const pathname = new URL(content.content_url).pathname.toLowerCase();
       if (/\.(mp3|wav|ogg|m4a|aac|flac)$/.test(pathname)) return 'audio';
-      if (/\.(mp4|webm|mov|m4v|avi)$/.test(pathname)) return 'video';
     } catch {
       return null;
     }
     return null;
+  })();
+  const isDirectVideo = (() => {
+    if (!content.content_url) return false;
+    try {
+      return /\.(mp4|webm|mov|m4v|avi)$/.test(new URL(content.content_url).pathname.toLowerCase());
+    } catch {
+      return false;
+    }
   })();
 
   const formatDuration = (seconds: number) => {
@@ -141,15 +148,10 @@ export default function VideoPlaybackModal({
                     onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
                   />
                 </div>
-              ) : podcastMediaKind === 'video' ? (
-                <video
-                  controls
-                  autoPlay
-                  poster={content.thumbnail_url}
-                  src={content.content_url}
-                  className="max-h-[70vh] w-full rounded-lg bg-black"
-                  onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
-                />
+              ) : isDirectVideo ? (
+                <div className="flex min-h-64 items-center justify-center rounded-lg bg-gray-800 p-6 text-center">
+                  <p className="text-gray-300">This video has not been processed by Mux yet. Re-upload it from Content to enable playback.</p>
+                </div>
               ) : (
                 <div className="w-full bg-gray-800 rounded-lg flex items-center justify-center" style={{ aspectRatio: '16/9' }}>
                   <p className="text-red-400">Unable to load this media.</p>

@@ -1,6 +1,11 @@
 import { useState, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 
+export interface VideoUploadResult {
+  playbackId: string | null;
+  error: string | null;
+}
+
 interface VideoUploadState {
   isUploading: boolean;
   isProcessing: boolean;
@@ -40,7 +45,7 @@ export function useVideoUpload() {
   const uploadVideo = useCallback(async (
     file: File,
     userId: string
-  ) => {
+  ): Promise<VideoUploadResult> => {
     resetState();
 
     try {
@@ -110,7 +115,7 @@ export function useVideoUpload() {
       }));
 
       // Step 5: Poll for ready status
-      await pollVideoStatus(assetId, userId);
+      return await pollVideoStatus(assetId, userId);
 
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'An error occurred during upload';
@@ -120,10 +125,11 @@ export function useVideoUpload() {
         isProcessing: false,
         error: errorMessage
       }));
+      return { playbackId: null, error: errorMessage };
     }
   }, []);
 
-  const pollVideoStatus = useCallback(async (assetId: string, userId: string) => {
+  const pollVideoStatus = useCallback(async (assetId: string, userId: string): Promise<VideoUploadResult> => {
     const maxAttempts = 120; // 10 minutes with 5-second intervals
     let attempts = 0;
 
@@ -154,7 +160,7 @@ export function useVideoUpload() {
             playbackId: data.playback_id,
             progress: 100
           }));
-          return;
+          return { playbackId: data.playback_id, error: null };
         } else if (data.status === 'failed') {
           throw new Error('Video processing failed');
         }
@@ -169,15 +175,17 @@ export function useVideoUpload() {
           isProcessing: false,
           error: errorMessage
         }));
-        return;
+        return { playbackId: null, error: errorMessage };
       }
     }
 
+    const error = 'Video processing timeout';
     setState(prev => ({
       ...prev,
       isProcessing: false,
-      error: 'Video processing timeout'
+      error
     }));
+    return { playbackId: null, error };
   }, []);
 
   return {

@@ -9,6 +9,8 @@ import { useContentPublication } from '../hooks/useContentPublication';
 import { useContentDeletion } from '../hooks/useContentDeletion';
 import { extractDuration } from '../lib/getDuration';
 import { updateDurationInDatabase } from '../lib/updateDurationInDatabase';
+import { useVideoUpload } from '../hooks/useVideoUpload';
+import { toMuxStreamUrl } from '../lib/masterclassVideo';
 import EditContentModal from '../components/EditContentModal';
 import PublicationStatusBadge from '../components/PublicationStatusBadge';
 import ContentCountdownTimer from '../components/ContentCountdownTimer';
@@ -62,6 +64,7 @@ export default function Content() {
   const { editContent } = useMediaPageEdit();
   const { publishToDestination, unpublishFromDestination } = useContentPublication();
   const { deleteFromDestination, saveContent, getDeletionInfo } = useContentDeletion();
+  const { uploadVideo, isUploading: isMuxUploading, isProcessing: isMuxProcessing } = useVideoUpload();
 
   // Auto-update durations for existing content with "0:00"
   const processedDurations = useRef<Set<string>>(new Set());
@@ -222,19 +225,23 @@ export default function Content() {
     setError(null);
 
     try {
-      // Determine folder path based on destination
       const folderPath = publicationDestination === 'portfolio' ? 'portfolio_page_content' : 'media_page_content';
       const tableName = publicationDestination === 'portfolio' ? 'portfolio_page_content' : 'media_page_content';
+      const mediaType = getMediaType(file);
+      let contentUrl: string;
 
-      // Upload file to Backblaze B2
-      const { publicUrl: contentUrl, error: uploadError } = await uploadToB2(
-        file,
-        `${folderPath}/${user.id}`
-      );
+      if (mediaType === 'video') {
+        const result = await uploadVideo(file, user.id);
+        if (result.error || !result.playbackId) {
+          throw new Error(result.error || 'Mux did not return a playback ID');
+        }
+        contentUrl = toMuxStreamUrl(result.playbackId);
+      } else {
+        const { publicUrl, error: uploadError } = await uploadToB2(file, `${folderPath}/${user.id}`);
+        if (uploadError) throw new Error(uploadError);
+        contentUrl = publicUrl;
+      }
 
-      if (uploadError) throw new Error(uploadError);
-
-      // Upload thumbnail to Backblaze B2
       const { publicUrl: thumbnailUrl, error: uploadThumbnailError } = await uploadToB2(
         thumbnail,
         `${folderPath}/${user.id}`
@@ -242,7 +249,6 @@ export default function Content() {
 
       if (uploadThumbnailError) throw new Error(uploadThumbnailError);
 
-      const mediaType = getMediaType(file);
       let duration: string | undefined = undefined;
 
       if ((mediaType === 'video' || mediaType === 'audio') && videoDurationTypes.includes(contentType)) {
@@ -669,7 +675,13 @@ export default function Content() {
                 disabled={loading}
                 className="w-full py-3 bg-gradient-to-r from-rose-500 to-purple-600 text-white font-semibold rounded-xl hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {loading ? 'Uploading...' : 'Upload Content'}
+                {loading
+                  ? isMuxProcessing
+                    ? 'Processing video with Mux...'
+                    : isMuxUploading
+                      ? 'Uploading video...'
+                      : 'Uploading...'
+                  : 'Upload Content'}
               </button>
             </form>
           </div>
