@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { X, Heart, Share2, Eye, Mic } from 'lucide-react';
 import MuxPlayer from './MuxPlayer';
 import { isEmbedContentUrl } from '../lib/masterclassVideo';
@@ -37,6 +37,9 @@ export default function VideoPlaybackModal({
   isFollowing,
 }: VideoPlaybackModalProps) {
   const [duration, setDuration] = useState<number | null>(null);
+  const handleDurationChange = useCallback((seconds: number) => {
+    setDuration((current) => current === seconds ? current : seconds);
+  }, []);
 
   if (!isOpen || !content) return null;
 
@@ -91,16 +94,16 @@ export default function VideoPlaybackModal({
 
   return (
     <div
-      className="fixed inset-0 bg-black/95 backdrop-blur-sm flex items-center justify-center p-4 z-50"
+      className="fixed inset-0 bg-black/95 flex items-center justify-center p-4 z-50"
       onClick={onClose}
     >
       <div
-        className="glass-effect rounded-2xl w-full max-w-5xl max-h-[90vh]"
+        className="rounded-2xl border border-white/15 bg-slate-950/95 w-full max-w-5xl max-h-[90vh]"
         style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
-        <div className="sticky top-0 flex justify-between items-center p-4 border-b border-white/10 bg-gray-900/80 backdrop-blur z-10">
+        <div className="sticky top-0 flex justify-between items-center p-4 border-b border-white/10 bg-gray-900 z-10">
           <h2 className="text-xl font-bold text-white">{content.title}</h2>
           <button
             onClick={onClose}
@@ -129,7 +132,7 @@ export default function VideoPlaybackModal({
                   playbackId={playbackId}
                   thumbnailUrl={content.thumbnail_url}
                   title={content.title}
-                  onDurationChange={(seconds) => setDuration(seconds)}
+                  onDurationChange={handleDurationChange}
                 />
               ) : podcastMediaKind === 'audio' ? (
                 <div className="flex min-h-64 flex-col items-center justify-center gap-5 rounded-lg bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 p-8 text-center">
