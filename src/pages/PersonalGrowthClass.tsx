@@ -186,7 +186,7 @@ export default function PersonalGrowthClass() {
             </div>
           ) : item.playbackId ? (
             <div className="aspect-video overflow-hidden rounded-xl bg-black">
-              <MuxPlayer playbackId={item.playbackId} title={item.title} />
+              <MuxPlayer playbackId={item.playbackId} title={item.title} preload="auto" />
             </div>
           ) : item.videoUrl ? (
             <a href={item.videoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-sm font-medium text-rose-200 hover:text-white">Open video<ArrowRight className="h-4 w-4" /></a>
@@ -264,7 +264,7 @@ export default function PersonalGrowthClass() {
             )}
             {introPlayback?.playbackId && (
               <div className="aspect-video overflow-hidden rounded-xl bg-black">
-                <MuxPlayer playbackId={introPlayback.playbackId} title={introduction.title} />
+                <MuxPlayer playbackId={introPlayback.playbackId} title={introduction.title} preload="auto" />
               </div>
             )}
             <p className="text-sm leading-6 text-gray-300">{introduction.description}</p>

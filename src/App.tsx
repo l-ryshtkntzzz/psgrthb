@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
@@ -49,14 +48,6 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 function App() {
   const { loading } = useAuth();
-
-  useEffect(() => {
-    // Pre-load Mux Player script for seamless video playback
-    const script = document.createElement('script');
-    script.src = 'https://cdn.jsdelivr.net/npm/@mux/mux-player';
-    script.async = true;
-    document.head.appendChild(script);
-  }, []);
 
   if (loading) {
     return (

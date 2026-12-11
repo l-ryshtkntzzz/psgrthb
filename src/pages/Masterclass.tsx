@@ -106,6 +106,8 @@ export default function Masterclass() {
   // Initialize with preloaded data for instant display (zero delay)
   const [courseContent, setCourseContent] = useState<ContentItem[]>(preloadedData.masterclassContent);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [uploadBlueprintId, setUploadBlueprintId] = useState<string | null>(null);
+  const [uploadBlueprintTitle, setUploadBlueprintTitle] = useState<string | null>(null);
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadDescription, setUploadDescription] = useState('');
   const [uploadCategory, setUploadCategory] = useState(defaultCourseCategory);
@@ -587,6 +589,8 @@ export default function Masterclass() {
       return;
     }
 
+    setUploadBlueprintId(blueprint.id);
+    setUploadBlueprintTitle(blueprint.title);
     setUploadTitle(blueprint.title);
     setUploadDescription(blueprint.description);
     setUploadCategory('personal-growth');
@@ -678,8 +682,9 @@ export default function Masterclass() {
         if (error) throw new Error(error);
         return { title: file.name, url: publicUrl, type: 'document' as const };
       }));
-      const finalCurriculum = {
+      const finalCurriculum: CourseCurriculum = {
         ...uploadCurriculum,
+        ...(uploadBlueprintId ? { blueprint_id: uploadBlueprintId } : {}),
         lessons: uploadCurriculum.lessons.map((lesson, index) => {
           const video = lessonVideos[index];
           return video
@@ -689,38 +694,82 @@ export default function Masterclass() {
         resources: [...uploadCurriculum.resources, ...uploadedResources],
       };
 
-      const { error: insertError } = await supabase.from('masterclass_page_content').insert([
-        {
-          user_id: user.id,
-          title: uploadTitle,
-          creator: profile.name,
-          description: uploadDescription || null,
-          thumbnail_url: finalThumbnailUrl,
-          content_url: uploadIntroContentUrl,
-          type: 'course-material',
-          category: uploadCategory || null,
-          duration: uploadVideoDuration || uploadCourseDuration || null,
-          level: uploadLevel,
-          learning_outcomes: uploadLearningObjectives,
-          features: uploadFeatures,
-          lessons_count: uploadCurriculum.lessons.length || parseInt(uploadLessons) || 0,
-          learning_format: uploadLearningFormat,
-          curriculum: finalCurriculum,
-          prerequisites: uploadPrerequisites || null,
-          target_audience: uploadTargetAudience || null,
-          video_upload_id: uploadVideoId,
-          course_price: uploadPrice || 0,
-          course_currency: uploadCurrency,
-          views_count: 0,
-          like_count: 0,
-          is_premium: false,
-          status: 'published',
-        },
-      ]);
+      const contentPayload = {
+        user_id: user.id,
+        title: uploadTitle,
+        creator: profile.name,
+        description: uploadDescription || null,
+        thumbnail_url: finalThumbnailUrl,
+        content_url: uploadIntroContentUrl,
+        type: 'course-material',
+        category: uploadCategory || null,
+        duration: uploadVideoDuration || uploadCourseDuration || null,
+        level: uploadLevel,
+        learning_outcomes: uploadLearningObjectives,
+        features: uploadFeatures,
+        lessons_count: uploadCurriculum.lessons.length || parseInt(uploadLessons) || 0,
+        learning_format: uploadLearningFormat,
+        curriculum: finalCurriculum,
+        prerequisites: uploadPrerequisites || null,
+        target_audience: uploadTargetAudience || null,
+        video_upload_id: uploadVideoId,
+        course_price: uploadPrice || 0,
+        course_currency: uploadCurrency,
+        is_premium: false,
+        status: 'published',
+      };
 
-      if (insertError) throw insertError;
+      if (uploadBlueprintId) {
+        const { data: taggedCourses, error: taggedError } = await supabase
+          .from('masterclass_page_content')
+          .select('id')
+          .eq('user_id', user.id)
+          .eq('category', 'personal-growth')
+          .eq('status', 'published')
+          .eq('curriculum->>blueprint_id', uploadBlueprintId);
+
+        if (taggedError) throw taggedError;
+
+        let matchingCourses = taggedCourses || [];
+        if (!matchingCourses.length && uploadBlueprintTitle) {
+          const { data: legacyCourses, error: legacyError } = await supabase
+            .from('masterclass_page_content')
+            .select('id')
+            .eq('user_id', user.id)
+            .eq('title', uploadBlueprintTitle)
+            .eq('category', 'personal-growth')
+            .eq('status', 'published');
+
+          if (legacyError) throw legacyError;
+          matchingCourses = legacyCourses || [];
+        }
+
+        if (matchingCourses.length) {
+          const { error: updateError } = await supabase
+            .from('masterclass_page_content')
+            .update(contentPayload)
+            .eq('user_id', user.id)
+            .in('id', matchingCourses.map((course) => course.id));
+
+          if (updateError) throw updateError;
+        } else {
+          const { error: insertError } = await supabase.from('masterclass_page_content').insert([
+            { ...contentPayload, views_count: 0, like_count: 0 },
+          ]);
+
+          if (insertError) throw insertError;
+        }
+      } else {
+        const { error: insertError } = await supabase.from('masterclass_page_content').insert([
+          { ...contentPayload, views_count: 0, like_count: 0 },
+        ]);
+
+        if (insertError) throw insertError;
+      }
 
       setUploadSuccess(true);
+      setUploadBlueprintId(null);
+      setUploadBlueprintTitle(null);
       setUploadTitle('');
       setUploadDescription('');
       setUploadIntroContentUrl(null);
@@ -1580,12 +1629,14 @@ export default function Masterclass() {
           <div className="glass-effect p-6 rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="text-xl font-semibold text-white">Create a Personal Growth course</h3>
-                <p className="mt-1 text-sm text-gray-400">Review the prefilled course and lesson plan, then submit it to Supabase to publish.</p>
+                <h3 className="text-xl font-semibold text-white">{uploadBlueprintTitle ? 'Personal Growth workshop' : 'Create a Personal Growth course'}</h3>
+                <p className="mt-1 text-sm text-gray-400">{uploadBlueprintTitle ? 'Submitting updates a matching published workshop, or creates it if none exists.' : 'Review the prefilled course and lesson plan, then submit it to Supabase to publish.'}</p>
               </div>
               <button
                 onClick={() => {
                   setShowUploadModal(false);
+                  setUploadBlueprintId(null);
+                  setUploadBlueprintTitle(null);
                   setUploadTitle('');
                   setUploadDescription('');
                   setUploadFile(null);
@@ -2115,7 +2166,7 @@ export default function Masterclass() {
                 disabled={uploadLoading || isAnyVideoProcessing}
                 className="w-full py-3 bg-gradient-to-r from-rose-500 to-purple-600 text-white font-semibold rounded-xl hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {uploadLoading ? 'Saving course...' : 'Submit course to Supabase'}
+                {uploadLoading ? 'Saving course...' : uploadBlueprintTitle ? 'Save workshop' : 'Submit course to Supabase'}
               </button>
             </form>
           </div>

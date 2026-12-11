@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 
 interface MuxPlayerProps {
   playbackId: string;
@@ -6,6 +6,7 @@ interface MuxPlayerProps {
   title?: string;
   onDurationChange?: (duration: number) => void;
   onViewTracked?: () => void;
+  preload?: 'none' | 'metadata' | 'auto';
 }
 
 declare global {
@@ -22,6 +23,7 @@ interface MuxPlayerElement extends React.DetailedHTMLProps<React.HTMLAttributes<
   'metadata-video-title'?: string;
   'stream-type'?: string;
   'controls'?: boolean;
+  'preload'?: 'none' | 'metadata' | 'auto';
   ref?: React.Ref<HTMLElement>;
 }
 
@@ -31,21 +33,13 @@ export default function MuxPlayer({
   title,
   onDurationChange,
   onViewTracked,
+  preload = 'metadata',
 }: MuxPlayerProps) {
   const playerRef = useRef<HTMLElement>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [hasTrackedView, setHasTrackedView] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const hasTrackedView = useRef(false);
 
   useEffect(() => {
-    // Player script is pre-loaded in App.tsx, just check if it's ready
-    if (typeof (window as any).MuxPlayer === 'undefined') {
-      // Script not yet loaded, wait a bit and try again
-      const timer = setTimeout(() => {
-        // Script should be loaded now
-      }, 100);
-      return () => clearTimeout(timer);
-    }
+    void import('@mux/mux-player');
   }, []);
 
   useEffect(() => {
@@ -54,15 +48,10 @@ export default function MuxPlayer({
     const player = playerRef.current as any;
 
     const handlePlay = () => {
-      setIsPlaying(true);
-      if (!hasTrackedView && onViewTracked) {
-        setHasTrackedView(true);
+      if (!hasTrackedView.current && onViewTracked) {
+        hasTrackedView.current = true;
         onViewTracked();
       }
-    };
-
-    const handlePause = () => {
-      setIsPlaying(false);
     };
 
     const handleDurationChange = () => {
@@ -79,7 +68,6 @@ export default function MuxPlayer({
 
     if (player.addEventListener) {
       player.addEventListener('play', handlePlay);
-      player.addEventListener('pause', handlePause);
       player.addEventListener('durationchange', handleDurationChange);
       player.addEventListener('loadedmetadata', handleLoadedmetadata);
     }
@@ -87,23 +75,11 @@ export default function MuxPlayer({
     return () => {
       if (player.removeEventListener) {
         player.removeEventListener('play', handlePlay);
-        player.removeEventListener('pause', handlePause);
         player.removeEventListener('durationchange', handleDurationChange);
         player.removeEventListener('loadedmetadata', handleLoadedmetadata);
       }
     };
-  }, [onDurationChange, onViewTracked, hasTrackedView]);
-
-  if (error) {
-    return (
-      <div className="w-full bg-black rounded-lg flex items-center justify-center" style={{ aspectRatio: '16/9' }}>
-        <div className="text-center">
-          <p className="text-red-400 text-sm">{error}</p>
-          <p className="text-gray-400 text-xs mt-2">Playback ID: {playbackId}</p>
-        </div>
-      </div>
-    );
-  }
+  }, [onDurationChange, onViewTracked]);
 
   return (
     <div className="w-full bg-black rounded-lg overflow-hidden" style={{ aspectRatio: '16/9' }}>
@@ -113,7 +89,8 @@ export default function MuxPlayer({
         poster={thumbnailUrl}
         metadata-video-title={title || 'Video'}
         stream-type="on-demand"
-        controls="true"
+        preload={preload}
+        controls={true}
         style={{ width: '100%', height: '100%' }}
       />
     </div>

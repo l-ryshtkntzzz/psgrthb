@@ -1,26 +1,40 @@
-export const extractDuration = (file: File): Promise<string> => {
+export const extractDuration = (source: File | string): Promise<string> => {
   return new Promise((resolve, reject) => {
-    const mediaElement = document.createElement(
-      file.type.startsWith('video/') ? 'video' : 'audio'
-    );
+    const isRemoteUrl = typeof source === 'string';
+    const isAudio = isRemoteUrl
+      ? /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(new URL(source).pathname)
+      : source.type.startsWith('audio/');
+    const mediaElement = document.createElement(isAudio ? 'audio' : 'video');
+    const mediaUrl = isRemoteUrl ? source : URL.createObjectURL(source);
+    mediaElement.preload = 'metadata';
     mediaElement.crossOrigin = 'anonymous';
 
+    const cleanup = () => {
+      clearTimeout(timeout);
+      mediaElement.removeEventListener('loadedmetadata', handleLoadedMetadata);
+      mediaElement.removeEventListener('error', handleError);
+      mediaElement.removeAttribute('src');
+      mediaElement.load();
+      if (!isRemoteUrl) URL.revokeObjectURL(mediaUrl);
+    };
+
     const handleLoadedMetadata = () => {
-      if (isFinite(mediaElement.duration) && mediaElement.duration > 0) {
-        const hours = Math.floor(mediaElement.duration / 3600);
-        const minutes = Math.floor((mediaElement.duration % 3600) / 60);
-        const seconds = Math.floor(mediaElement.duration % 60);
-
-        let formattedDuration: string;
-        if (hours > 0) {
-          formattedDuration = `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-        } else {
-          formattedDuration = `${minutes}:${String(seconds).padStart(2, '0')}`;
-        }
-
+      const duration = mediaElement.duration;
+      if (!Number.isFinite(duration) || duration <= 0) {
         cleanup();
-        resolve(formattedDuration);
+        reject(new Error('Failed to load media duration'));
+        return;
       }
+
+      const hours = Math.floor(duration / 3600);
+      const minutes = Math.floor((duration % 3600) / 60);
+      const seconds = Math.floor(duration % 60);
+      const formattedDuration = hours > 0
+        ? `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+        : `${minutes}:${String(seconds).padStart(2, '0')}`;
+
+      cleanup();
+      resolve(formattedDuration);
     };
 
     const handleError = () => {
@@ -28,26 +42,13 @@ export const extractDuration = (file: File): Promise<string> => {
       reject(new Error('Failed to load media duration'));
     };
 
-    const cleanup = () => {
-      mediaElement.removeEventListener('loadedmetadata', handleLoadedMetadata);
-      mediaElement.removeEventListener('error', handleError);
-      mediaElement.src = '';
-    };
-
     const timeout = setTimeout(() => {
       cleanup();
       reject(new Error('Media duration detection timeout'));
     }, 10000);
 
-    mediaElement.addEventListener('loadedmetadata', () => {
-      clearTimeout(timeout);
-      handleLoadedMetadata();
-    });
-    mediaElement.addEventListener('error', () => {
-      clearTimeout(timeout);
-      handleError();
-    });
-
-    mediaElement.src = URL.createObjectURL(file);
+    mediaElement.addEventListener('loadedmetadata', handleLoadedMetadata);
+    mediaElement.addEventListener('error', handleError);
+    mediaElement.src = mediaUrl;
   });
 };

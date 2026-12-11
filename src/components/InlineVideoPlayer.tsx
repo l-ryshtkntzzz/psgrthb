@@ -65,6 +65,7 @@ export default function InlineVideoPlayer({
           playbackId={playbackId}
           thumbnailUrl={content.thumbnail_url}
           title={content.title}
+          preload="auto"
         />
       ) : (
         <div className="w-full h-full flex items-center justify-center">

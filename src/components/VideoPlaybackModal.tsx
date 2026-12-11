@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { X, Heart, Share2, Eye } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { X, Heart, Share2, Eye, Mic } from 'lucide-react';
 import MuxPlayer from './MuxPlayer';
+import { isEmbedContentUrl } from '../lib/masterclassVideo';
 
 interface ContentItem {
   id: string;
@@ -36,6 +37,9 @@ export default function VideoPlaybackModal({
   isFollowing,
 }: VideoPlaybackModalProps) {
   const [duration, setDuration] = useState<number | null>(null);
+  const handleDurationChange = useCallback((seconds: number) => {
+    setDuration((current) => current === seconds ? current : seconds);
+  }, []);
 
   if (!isOpen || !content) return null;
 
@@ -58,6 +62,24 @@ export default function VideoPlaybackModal({
   };
 
   const playbackId = getPlaybackId();
+  const podcastMediaKind = (() => {
+    if (content.type !== 'podcast' || !content.content_url) return null;
+    try {
+      const pathname = new URL(content.content_url).pathname.toLowerCase();
+      if (/\.(mp3|wav|ogg|m4a|aac|flac)$/.test(pathname)) return 'audio';
+    } catch {
+      return null;
+    }
+    return null;
+  })();
+  const isDirectVideo = (() => {
+    if (!content.content_url) return false;
+    try {
+      return /\.(mp4|webm|mov|m4v|avi)$/.test(new URL(content.content_url).pathname.toLowerCase());
+    } catch {
+      return false;
+    }
+  })();
 
   const formatDuration = (seconds: number) => {
     const hours = Math.floor(seconds / 3600);
@@ -72,16 +94,16 @@ export default function VideoPlaybackModal({
 
   return (
     <div
-      className="fixed inset-0 bg-black/95 backdrop-blur-sm flex items-center justify-center p-4 z-50"
+      className="fixed inset-0 bg-black/95 flex items-center justify-center p-4 z-50"
       onClick={onClose}
     >
       <div
-        className="glass-effect rounded-2xl w-full max-w-5xl max-h-[90vh]"
+        className="rounded-2xl border border-white/15 bg-slate-950/95 w-full max-w-5xl max-h-[90vh]"
         style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
-        <div className="sticky top-0 flex justify-between items-center p-4 border-b border-white/10 bg-gray-900/80 backdrop-blur z-10">
+        <div className="sticky top-0 flex justify-between items-center p-4 border-b border-white/10 bg-gray-900 z-10">
           <h2 className="text-xl font-bold text-white">{content.title}</h2>
           <button
             onClick={onClose}
@@ -96,16 +118,47 @@ export default function VideoPlaybackModal({
           {/* Video Player Section */}
           <div className="bg-black p-6 flex justify-center">
             <div className="w-full max-w-4xl">
-              {playbackId ? (
+              {isEmbedContentUrl(content.content_url) ? (
+                <iframe
+                  src={content.content_url}
+                  title={content.title}
+                  className="w-full rounded-lg"
+                  style={{ aspectRatio: '16/9' }}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                />
+              ) : playbackId ? (
                 <MuxPlayer
                   playbackId={playbackId}
                   thumbnailUrl={content.thumbnail_url}
                   title={content.title}
-                  onDurationChange={(seconds) => setDuration(seconds)}
+                  onDurationChange={handleDurationChange}
+                  preload="auto"
                 />
+              ) : podcastMediaKind === 'audio' ? (
+                <div className="flex min-h-64 flex-col items-center justify-center gap-5 rounded-lg bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 p-8 text-center">
+                  <div className="flex h-20 w-20 items-center justify-center rounded-full bg-rose-500/15 text-rose-300">
+                    <Mic className="h-9 w-9" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-semibold text-white">Now playing</h3>
+                    <p className="mt-1 text-gray-300">{content.title}</p>
+                  </div>
+                  <audio
+                    controls
+                    autoPlay
+                    src={content.content_url}
+                    className="w-full max-w-xl"
+                    onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
+                  />
+                </div>
+              ) : isDirectVideo ? (
+                <div className="flex min-h-64 items-center justify-center rounded-lg bg-gray-800 p-6 text-center">
+                  <p className="text-gray-300">This video has not been processed by Mux yet. Re-upload it from Content to enable playback.</p>
+                </div>
               ) : (
                 <div className="w-full bg-gray-800 rounded-lg flex items-center justify-center" style={{ aspectRatio: '16/9' }}>
-                  <p className="text-red-400">Unable to extract Mux playback ID from URL</p>
+                  <p className="text-red-400">Unable to load this media.</p>
                 </div>
               )}
             </div>
